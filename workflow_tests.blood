@@ -1,0 +1,34 @@
+namespace blood_benchmark
+
+test "workflow case 1" {
+    let encoded = process_json("{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+    assert result.count == 3
+    assert result.min_ns == 10
+    assert result.max_ns == 30
+    assert result.mean_ns == 20
+}
+
+test "workflow case 2" {
+    let encoded = process_json("{\"items\":[]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "no samples"
+    assert result.count == 0
+    assert result.min_ns == 0
+    assert result.max_ns == 0
+    assert result.mean_ns == 0
+}
+
+test "workflow case 3" {
+    let encoded = process_json("{\"items\":[{\"ns\":1}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+    assert result.count == 1
+    assert result.min_ns == 1
+    assert result.max_ns == 1
+    assert result.mean_ns == 1
+}

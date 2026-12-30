@@ -1,0 +1,55 @@
+[
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 10
+        },
+        {
+          "ns": 20
+        },
+        {
+          "ns": 30
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 3,
+      "min_ns": 10,
+      "max_ns": 30,
+      "mean_ns": 20
+    }
+  },
+  {
+    "input": {
+      "items": []
+    },
+    "expected": {
+      "ok": false,
+      "error": "no samples",
+      "count": 0,
+      "min_ns": 0,
+      "max_ns": 0,
+      "mean_ns": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 1
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 1,
+      "min_ns": 1,
+      "max_ns": 1,
+      "mean_ns": 1
+    }
+  }
+]

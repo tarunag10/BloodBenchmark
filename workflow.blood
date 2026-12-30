@@ -1,0 +1,47 @@
+namespace blood_benchmark
+@derive(std.Json)
+pub struct Item {
+    pub ns: u64
+}
+@derive(std.Json)
+pub struct Request {
+    pub items: Vec<Item>
+}
+@derive(std.Json)
+pub struct Response {
+    pub ok: bool
+    pub error: str
+    pub count: u64
+    pub min_ns: u64
+    pub max_ns: u64
+    pub mean_ns: u64
+}
+priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), count: 0, min_ns: 0, max_ns: 0, mean_ns: 0 } }
+pub fn plan(req: Request) -> Response {
+    if !bloodworks.fits(req.items.len(), 0, 4096) { return bad("item limit") }
+    if req.items.is_empty() { return bad("no samples") }
+    let total: u64 = 0
+    let min_ns = std.u64.MAX
+    let max_ns: u64 = 0
+    for i in 0..req.items.len() {
+        let e = req.items[i]
+        if !bloodworks.fits(total, e.ns, std.u64.MAX) { return bad("duration overflow") }
+        total += e.ns
+        min_ns = std.num.min(min_ns, e.ns)
+        max_ns = std.num.max(max_ns, e.ns)
+    }
+    let count = req.items.len()
+    Response { ok: true, error: "", count, min_ns, max_ns, mean_ns: total / count }
+}
+pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    let req = std.json.decode<Request>(text)?
+    std.json.encode(plan(req))
+}
+pub fn bench_workflow(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    while b.step() {
+        let result = process_json("{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}") ?? ""
+        count = count.wrapping_add(result.len().black_box())
+    }
+    count
+}
