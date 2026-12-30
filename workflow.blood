@@ -1,5 +1,5 @@
 namespace blood_benchmark
-@derive(std.Json)
+@derive(std.Json, Copy)
 pub struct Item {
     pub ns: u64
 }
