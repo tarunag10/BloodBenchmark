@@ -1,12 +1,15 @@
 namespace blood_benchmark
+
 @derive(std.Json, Copy)
 pub struct Item {
     pub ns: u64
 }
+
 @derive(std.Json)
 pub struct Request {
     pub items: Vec<Item>
 }
+
 @derive(std.Json)
 pub struct Response {
     pub ok: bool
@@ -15,32 +18,123 @@ pub struct Response {
     pub min_ns: u64
     pub max_ns: u64
     pub mean_ns: u64
+    pub total_ns: u64
+    pub median_ns: u64
+    pub p50_ns: u64
+    pub p95_ns: u64
+    pub p99_ns: u64
+    pub spread_ns: u64
+    pub cv_bps: u64
+    pub outliers: u64
 }
-priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), count: 0, min_ns: 0, max_ns: 0, mean_ns: 0 } }
+
+priv fn bad(message: str) -> Response {
+    Response {
+        ok: false,
+        error: message.clone(),
+        count: 0,
+        min_ns: 0,
+        max_ns: 0,
+        mean_ns: 0,
+        total_ns: 0,
+        median_ns: 0,
+        p50_ns: 0,
+        p95_ns: 0,
+        p99_ns: 0,
+        spread_ns: 0,
+        cv_bps: 0,
+        outliers: 0
+    }
+}
+
+priv fn fsqrt(value: f64) -> f64 {
+    if value <= 0.0 { return 0.0 }
+    let g: f64 = value
+    let i: u64 = 0
+    while i < 40 {
+        g = (g + value / g) / 2.0
+        i += 1
+    }
+    g
+}
+
 pub fn plan(req: Request) -> Response {
     if !bloodworks.fits(req.items.len(), 0, 4096) { return bad("item limit") }
     if req.items.is_empty() { return bad("no samples") }
     let total: u64 = 0
     let min_ns = std.u64.MAX
     let max_ns: u64 = 0
+    let ns: Vec<u64> = []
     for i in 0..req.items.len() {
         let e = req.items[i]
         if !bloodworks.fits(total, e.ns, std.u64.MAX) { return bad("duration overflow") }
         total += e.ns
+        ns.push(e.ns)
         min_ns = std.num.min(min_ns, e.ns)
         max_ns = std.num.max(max_ns, e.ns)
     }
     let count = req.items.len()
-    Response { ok: true, error: "", count, min_ns, max_ns, mean_ns: total / count }
+    let mean = total / count
+    std.Vec.sort_u64(mut ns)
+    let median_ns = ns[(count - 1) / 2]
+    let p50_ns = ns[(50 * count + 99) / 100 - 1]
+    let p95_ns = ns[(95 * count + 99) / 100 - 1]
+    let p99_ns = ns[(99 * count + 99) / 100 - 1]
+    let spread_ns = max_ns - min_ns
+    let cv_bps: u64 = 0
+    if mean > 0 {
+        let mf = mean.to_f64()
+        let acc: f64 = 0.0
+        for i in 0..req.items.len() {
+            let d = req.items[i].ns.to_f64() - mf
+            acc = acc + d * d
+        }
+        let sd = fsqrt(acc / count.to_f64())
+        cv_bps = (sd * 10000.0 / mf).to_u64()
+    }
+    let outliers: u64 = 0
+    if mean > 0 && mean <= std.u64.MAX / 2 {
+        let threshold = mean * 2
+        for i in 0..req.items.len() {
+            if req.items[i].ns > threshold { outliers += 1 }
+        }
+    }
+    Response {
+        ok: true,
+        error: "",
+        count,
+        min_ns,
+        max_ns,
+        mean_ns: mean,
+        total_ns: total,
+        median_ns,
+        p50_ns,
+        p95_ns,
+        p99_ns,
+        spread_ns,
+        cv_bps,
+        outliers
+    }
 }
+
 pub fn process_json(text: str) -> str fails { std.json.Bad } {
     let req = std.json.decode<Request>(text)?
     std.json.encode(plan(req))
 }
+
 pub fn bench_workflow(mut b: std.perf.Bencher) -> u64 {
     let count: u64 = 0
     while b.step() {
         let result = process_json("{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}") ?? ""
+        count = count.wrapping_add(result.len().black_box())
+    }
+    count
+}
+
+pub fn bench_percentiles(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    while b.step() {
+        let result = process_json("{\"items\":[{\"ns\":5},{\"ns\":9},{\"ns\":1},{\"ns\":7},{\"ns\":3},{\"ns\":8},{\"ns\":2},{\"ns\":6},{\"ns\":4},{\"ns\":10},{\"ns\":11},{\"ns\":12}]}") ?? ""
         count = count.wrapping_add(result.len().black_box())
     }
     count

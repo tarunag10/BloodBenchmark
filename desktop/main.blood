@@ -1,11 +1,16 @@
 namespace benchmark_desktop
 
 @derive(Eq)
-enum Msg { Edit(str), Analyze, Clear }
+enum Msg { Edit(str), Analyze, LoadSample, Clear }
 
 struct State {
     input: str = "{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}"
     result: str = "Ready"
+    status: str = "Status: idle"
+}
+
+priv fn sample_json() -> str {
+    "{\"items\":[{\"ns\":12},{\"ns\":8},{\"ns\":15},{\"ns\":9},{\"ns\":11},{\"ns\":14},{\"ns\":10},{\"ns\":13}]}"
 }
 
 fn analyze(input: str) -> str {
@@ -13,7 +18,13 @@ fn analyze(input: str) -> str {
     let encoded = process_json(input) ?? ""
     let result = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return "Invalid JSON" }
     if !result.ok { return result.error.clone() }
-    "Samples: ${result.count} | Min: ${result.min_ns} ns | Max: ${result.max_ns} ns | Mean: ${result.mean_ns} ns"
+    "Samples: ${result.count} | Min: ${result.min_ns} ns | Max: ${result.max_ns} ns | Mean: ${result.mean_ns} ns | Median: ${result.median_ns} ns | P95: ${result.p95_ns} ns | Total: ${result.total_ns} ns | Jitter: ${result.cv_bps} bps"
+}
+
+priv fn status_for(summary: str) -> str {
+    if summary.starts_with("Samples:") { return "Status: ok" }
+    let st = "Status: ${summary}"
+    st
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -23,24 +34,31 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let result_style = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(16.0), radius: 10.0 })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "BloodBenchmark", title)
-        v.label("Timing sample statistics")
+        v.label("Summarize supplied timing samples: count, min, max, mean, median, p95, total and jitter.")
         v.field("input", "Timing records JSON", s.input, ui.FieldSpec { h: .Fixed(42.0) }) { move value => .Edit(move value) }
         v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("analyze", "Calculate statistics", .Analyze)
+            v.button("analyze", "Analyze", .Analyze)
+            v.button("sample", "Load sample", .LoadSample)
             v.button("clear", "Clear", .Clear)
         }
         v.col("result", ui.Box { style: result_style, gap: 8.0 }) { mut v =>
             v.label("Summary")
             v.label(s.result)
+            v.label(s.status)
         }
     }
 }
 
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Edit(value) => { s.input = value.clone(); s.result = "Ready" }
-        .Analyze => s.result = analyze(s.input)
-        .Clear => { s.input = ""; s.result = "Ready" }
+        .Edit(value) => { s.input = value.clone(); s.result = "Ready"; s.status = "Status: idle" }
+        .Analyze => {
+            let summary = analyze(s.input)
+            s.result = summary.clone()
+            s.status = status_for(summary)
+        }
+        .LoadSample => { s.input = sample_json(); s.result = "Ready"; s.status = "Status: sample loaded" }
+        .Clear => { s.input = ""; s.result = "Ready"; s.status = "Status: idle" }
     }
     move cmds
 }

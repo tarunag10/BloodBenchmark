@@ -1,0 +1,8 @@
+namespace benchmark_evals
+
+/// Binary wrapper so the evaluator can be built and run as its own program.
+/// The compiler only wires host services at a program-root `main`; the scoring
+/// logic itself lives in `blood_benchmark.eval_main` (evals/eval.blood).
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    blood_benchmark.eval_main()
+}

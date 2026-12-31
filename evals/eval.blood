@@ -1,0 +1,83 @@
+namespace blood_benchmark
+
+@derive(std.Json)
+pub struct EvalCase {
+    pub id: str
+    pub input: str
+    pub expected: Response
+}
+
+@derive(std.Json)
+pub struct EvalReport {
+    pub total: u64
+    pub passed: u64
+    pub failed: u64
+    pub pass_rate_bps: u64
+    pub failed_ids: Vec<str>
+}
+
+pub fn rate_bps(passed: u64, total: u64) -> u64 {
+    if total == 0 { return 0 }
+    passed * 10000 / total
+}
+
+pub fn passes_threshold(bps: u64) -> bool {
+    bps >= 9000
+}
+
+pub fn responses_match(got: Response, want: Response) -> bool {
+    got.ok == want.ok
+    && got.error == want.error
+    && got.count == want.count
+    && got.min_ns == want.min_ns
+    && got.max_ns == want.max_ns
+    && got.mean_ns == want.mean_ns
+    && got.total_ns == want.total_ns
+    && got.median_ns == want.median_ns
+    && got.p50_ns == want.p50_ns
+    && got.p95_ns == want.p95_ns
+    && got.p99_ns == want.p99_ns
+    && got.spread_ns == want.spread_ns
+    && got.cv_bps == want.cv_bps
+    && got.outliers == want.outliers
+}
+
+pub fn score_case(input: str, expected: Response) -> bool {
+    let encoded = process_json(input) catch { std.json.Bad { .. } => return false }
+    let got = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return false }
+    responses_match(got, expected)
+}
+
+pub fn eval_main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    try {
+        let args = std.os.args()
+        let path = "evals/cases.json"
+        if args.len() > 0 { path = args[0].clone() }
+        let text = std.sys.Fs.read_text_os(std.path.OsPath.from_str(path))?
+        let cases = std.json.decode<Vec<EvalCase>>(text) ?? []
+        let total = cases.len()
+        let passed: u64 = 0
+        let failed_ids: Vec<str> = []
+        for i in 0..total {
+            let c = cases[i]
+            if score_case(c.input, c.expected) {
+                passed += 1
+            } else {
+                failed_ids.push(c.id.clone())
+            }
+        }
+        let failed = total - passed
+        let report = EvalReport {
+            total,
+            passed,
+            failed,
+            pass_rate_bps: rate_bps(passed, total),
+            failed_ids
+        }
+        std.sys.Stdio.write_out(std.json.encode(report))?
+        if passes_threshold(report.pass_rate_bps) { 0 } else { 1 }
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 1,
+    }
+}

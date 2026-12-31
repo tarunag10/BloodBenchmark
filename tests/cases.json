@@ -19,7 +19,15 @@
       "count": 3,
       "min_ns": 10,
       "max_ns": 30,
-      "mean_ns": 20
+      "mean_ns": 20,
+      "total_ns": 60,
+      "median_ns": 20,
+      "p50_ns": 20,
+      "p95_ns": 30,
+      "p99_ns": 30,
+      "spread_ns": 20,
+      "cv_bps": 4082,
+      "outliers": 0
     }
   },
   {
@@ -32,7 +40,15 @@
       "count": 0,
       "min_ns": 0,
       "max_ns": 0,
-      "mean_ns": 0
+      "mean_ns": 0,
+      "total_ns": 0,
+      "median_ns": 0,
+      "p50_ns": 0,
+      "p95_ns": 0,
+      "p99_ns": 0,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
     }
   },
   {
@@ -49,7 +65,336 @@
       "count": 1,
       "min_ns": 1,
       "max_ns": 1,
-      "mean_ns": 1
+      "mean_ns": 1,
+      "total_ns": 1,
+      "median_ns": 1,
+      "p50_ns": 1,
+      "p95_ns": 1,
+      "p99_ns": 1,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 10
+        },
+        {
+          "ns": 20
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 2,
+      "min_ns": 10,
+      "max_ns": 20,
+      "mean_ns": 15,
+      "total_ns": 30,
+      "median_ns": 10,
+      "p50_ns": 10,
+      "p95_ns": 20,
+      "p99_ns": 20,
+      "spread_ns": 10,
+      "cv_bps": 3333,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 30
+        },
+        {
+          "ns": 10
+        },
+        {
+          "ns": 50
+        },
+        {
+          "ns": 20
+        },
+        {
+          "ns": 40
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 5,
+      "min_ns": 10,
+      "max_ns": 50,
+      "mean_ns": 30,
+      "total_ns": 150,
+      "median_ns": 30,
+      "p50_ns": 30,
+      "p95_ns": 50,
+      "p99_ns": 50,
+      "spread_ns": 40,
+      "cv_bps": 4714,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 5
+        },
+        {
+          "ns": 5
+        },
+        {
+          "ns": 5
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 3,
+      "min_ns": 5,
+      "max_ns": 5,
+      "mean_ns": 5,
+      "total_ns": 15,
+      "median_ns": 5,
+      "p50_ns": 5,
+      "p95_ns": 5,
+      "p99_ns": 5,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 0
+        },
+        {
+          "ns": 0
+        },
+        {
+          "ns": 0
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 3,
+      "min_ns": 0,
+      "max_ns": 0,
+      "mean_ns": 0,
+      "total_ns": 0,
+      "median_ns": 0,
+      "p50_ns": 0,
+      "p95_ns": 0,
+      "p99_ns": 0,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 10
+        },
+        {
+          "ns": 10
+        },
+        {
+          "ns": 100
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 3,
+      "min_ns": 10,
+      "max_ns": 100,
+      "mean_ns": 40,
+      "total_ns": 120,
+      "median_ns": 10,
+      "p50_ns": 10,
+      "p95_ns": 100,
+      "p99_ns": 100,
+      "spread_ns": 90,
+      "cv_bps": 10606,
+      "outliers": 1
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 18446744073709551615
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 1,
+      "min_ns": 18446744073709551615,
+      "max_ns": 18446744073709551615,
+      "mean_ns": 18446744073709551615,
+      "total_ns": 18446744073709551615,
+      "median_ns": 18446744073709551615,
+      "p50_ns": 18446744073709551615,
+      "p95_ns": 18446744073709551615,
+      "p99_ns": 18446744073709551615,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 18446744073709551615
+        },
+        {
+          "ns": 1
+        }
+      ]
+    },
+    "expected": {
+      "ok": false,
+      "error": "duration overflow",
+      "count": 0,
+      "min_ns": 0,
+      "max_ns": 0,
+      "mean_ns": 0,
+      "total_ns": 0,
+      "median_ns": 0,
+      "p50_ns": 0,
+      "p95_ns": 0,
+      "p99_ns": 0,
+      "spread_ns": 0,
+      "cv_bps": 0,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 1
+        },
+        {
+          "ns": 2
+        },
+        {
+          "ns": 3
+        },
+        {
+          "ns": 4
+        },
+        {
+          "ns": 5
+        },
+        {
+          "ns": 6
+        },
+        {
+          "ns": 7
+        },
+        {
+          "ns": 8
+        },
+        {
+          "ns": 9
+        },
+        {
+          "ns": 10
+        },
+        {
+          "ns": 11
+        },
+        {
+          "ns": 12
+        },
+        {
+          "ns": 13
+        },
+        {
+          "ns": 14
+        },
+        {
+          "ns": 15
+        },
+        {
+          "ns": 16
+        },
+        {
+          "ns": 17
+        },
+        {
+          "ns": 18
+        },
+        {
+          "ns": 19
+        },
+        {
+          "ns": 20
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 20,
+      "min_ns": 1,
+      "max_ns": 20,
+      "mean_ns": 10,
+      "total_ns": 210,
+      "median_ns": 10,
+      "p50_ns": 10,
+      "p95_ns": 19,
+      "p99_ns": 20,
+      "spread_ns": 19,
+      "cv_bps": 5787,
+      "outliers": 0
+    }
+  },
+  {
+    "input": {
+      "items": [
+        {
+          "ns": 9223372036854775808
+        },
+        {
+          "ns": 9223372036854775806
+        }
+      ]
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "count": 2,
+      "min_ns": 9223372036854775806,
+      "max_ns": 9223372036854775808,
+      "mean_ns": 9223372036854775807,
+      "total_ns": 18446744073709551614,
+      "median_ns": 9223372036854775806,
+      "p50_ns": 9223372036854775806,
+      "p95_ns": 9223372036854775808,
+      "p99_ns": 9223372036854775808,
+      "spread_ns": 2,
+      "cv_bps": 0,
+      "outliers": 0
     }
   }
 ]

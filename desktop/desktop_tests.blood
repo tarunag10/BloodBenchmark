@@ -1,5 +1,23 @@
 namespace benchmark_desktop
 
+test "desktop initial state" {
+    let s = State {}
+    assert s.input == "{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}"
+    assert s.result == "Ready"
+    assert s.status == "Status: idle"
+    let w = ui.Scene.open<Msg>(64, 720.0, 340.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
+
+test "desktop edit updates input" {
+    let s = State {}
+    let _ = on(mut s, .Edit("{\"items\":[{\"ns\":1},{\"ns\":3}]}"), ui.Cmds.new<Msg>())
+    assert s.input == "{\"items\":[{\"ns\":1},{\"ns\":3}]}"
+    assert s.result == "Ready"
+    assert s.status == "Status: idle"
+}
+
 test "desktop executes BloodBenchmark workflow" {
     let s = State {}
     let w = ui.Scene.open<Msg>(64, 720.0, 340.0)
@@ -7,11 +25,41 @@ test "desktop executes BloodBenchmark workflow" {
     let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
     let button = ui.key("root").child("actions").child("analyze")
     w.input_with(mut s, .Activate { id: button }, draw, on)
-    assert s.result == "Samples: 3 | Min: 10 ns | Max: 30 ns | Mean: 20 ns"
+    assert s.result == "Samples: 3 | Min: 10 ns | Max: 30 ns | Mean: 20 ns | Median: 20 ns | P95: 30 ns | Total: 60 ns | Jitter: 4082 bps"
+    assert s.status == "Status: ok"
 }
 
 test "desktop rejects malformed input" {
     assert analyze("{") == "Invalid JSON"
+    let s = State {}
+    let _ = on(mut s, .Edit("{"), ui.Cmds.new<Msg>())
+    let _ = on(mut s, .Analyze, ui.Cmds.new<Msg>())
+    assert s.result == "Invalid JSON"
+    assert s.status == "Status: Invalid JSON"
+}
+
+test "desktop reports empty samples error" {
+    assert analyze("{\"items\":[]}") == "no samples"
+}
+
+test "desktop enforces input cap" {
+    let big: str = ""
+    for i in 0..1048577 { big.push("x") }
+    assert analyze(big) == "Input exceeds 1 MiB"
+}
+
+test "desktop loads sample through button" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(64, 720.0, 300.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Activate { id: ui.key("root").child("actions").child("sample") }, draw, on)
+    assert s.input == sample_json()
+    assert s.result == "Ready"
+    assert s.status == "Status: sample loaded"
+    let _ = on(mut s, .Analyze, ui.Cmds.new<Msg>())
+    assert s.result.starts_with("Samples: 8 |")
+    assert s.status == "Status: ok"
 }
 
 test "clear resets desktop state" {
@@ -22,4 +70,5 @@ test "clear resets desktop state" {
     w.input_with(mut s, .Activate { id: ui.key("root").child("actions").child("clear") }, draw, on)
     assert s.input == ""
     assert s.result == "Ready"
+    assert s.status == "Status: idle"
 }

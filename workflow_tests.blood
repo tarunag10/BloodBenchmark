@@ -9,9 +9,17 @@ test "workflow case 1" {
     assert result.min_ns == 10
     assert result.max_ns == 30
     assert result.mean_ns == 20
+    assert result.total_ns == 60
+    assert result.median_ns == 20
+    assert result.p50_ns == 20
+    assert result.p95_ns == 30
+    assert result.p99_ns == 30
+    assert result.spread_ns == 20
+    assert result.cv_bps == 4082
+    assert result.outliers == 0
 }
 
-test "workflow case 2" {
+test "workflow case 2 empty" {
     let encoded = process_json("{\"items\":[]}")?
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == false
@@ -20,9 +28,11 @@ test "workflow case 2" {
     assert result.min_ns == 0
     assert result.max_ns == 0
     assert result.mean_ns == 0
+    assert result.total_ns == 0
+    assert result.cv_bps == 0
 }
 
-test "workflow case 3" {
+test "workflow case 3 single small" {
     let encoded = process_json("{\"items\":[{\"ns\":1}]}")?
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == true
@@ -31,4 +41,176 @@ test "workflow case 3" {
     assert result.min_ns == 1
     assert result.max_ns == 1
     assert result.mean_ns == 1
+    assert result.total_ns == 1
+    assert result.median_ns == 1
+    assert result.spread_ns == 0
+    assert result.cv_bps == 0
+}
+
+test "single sample max u64" {
+    let encoded = process_json("{\"items\":[{\"ns\":18446744073709551615}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 1
+    assert result.total_ns == std.u64.MAX
+    assert result.mean_ns == std.u64.MAX
+    assert result.min_ns == std.u64.MAX
+    assert result.max_ns == std.u64.MAX
+    assert result.spread_ns == 0
+    assert result.cv_bps == 0
+    assert result.outliers == 0
+}
+
+test "two samples lower median and cv" {
+    let encoded = process_json("{\"items\":[{\"ns\":10},{\"ns\":20}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 2
+    assert result.min_ns == 10
+    assert result.max_ns == 20
+    assert result.mean_ns == 15
+    assert result.total_ns == 30
+    assert result.median_ns == 10
+    assert result.p50_ns == 10
+    assert result.p95_ns == 20
+    assert result.p99_ns == 20
+    assert result.spread_ns == 10
+    assert result.cv_bps == 3333
+    assert result.outliers == 0
+}
+
+test "unsorted percentiles" {
+    let encoded = process_json("{\"items\":[{\"ns\":30},{\"ns\":10},{\"ns\":50},{\"ns\":20},{\"ns\":40}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 5
+    assert result.min_ns == 10
+    assert result.max_ns == 50
+    assert result.mean_ns == 30
+    assert result.total_ns == 150
+    assert result.median_ns == 30
+    assert result.p50_ns == 30
+    assert result.p95_ns == 50
+    assert result.p99_ns == 50
+    assert result.spread_ns == 40
+    assert result.cv_bps == 4714
+}
+
+test "p95 nearest rank edge over twenty samples" {
+    let items: Vec<Item> = []
+    for i in 0..20 { items.push(Item { ns: i + 1 }) }
+    let result = plan(Request { items })
+    assert result.ok == true
+    assert result.count == 20
+    assert result.min_ns == 1
+    assert result.max_ns == 20
+    assert result.mean_ns == 10
+    assert result.total_ns == 210
+    assert result.median_ns == 10
+    assert result.p50_ns == 10
+    assert result.p95_ns == 19
+    assert result.p99_ns == 20
+    assert result.spread_ns == 19
+    assert result.cv_bps == 5787
+}
+
+test "overflow near max rejected" {
+    let encoded = process_json("{\"items\":[{\"ns\":18446744073709551615},{\"ns\":1}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "duration overflow"
+    assert result.count == 0
+    assert result.total_ns == 0
+}
+
+test "total near max fits" {
+    let encoded = process_json("{\"items\":[{\"ns\":9223372036854775808},{\"ns\":9223372036854775806}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 2
+    assert result.total_ns == 18446744073709551614
+    assert result.mean_ns == 9223372036854775807
+    assert result.spread_ns == 2
+    assert result.cv_bps == 0
+    assert result.outliers == 0
+}
+
+test "four thousand ninety six accepted" {
+    let items: Vec<Item> = []
+    for i in 0..4096 { items.push(Item { ns: i }) }
+    let result = plan(Request { items })
+    assert result.ok == true
+    assert result.count == 4096
+    assert result.total_ns == 8386560
+    assert result.min_ns == 0
+    assert result.max_ns == 4095
+    assert result.mean_ns == 2047
+    assert result.median_ns == 2047
+    assert result.p50_ns == 2047
+    assert result.p95_ns == 3891
+    assert result.p99_ns == 4055
+    assert result.spread_ns == 4095
+}
+
+test "four thousand ninety seven rejected" {
+    let items: Vec<Item> = []
+    for i in 0..4097 { items.push(Item { ns: i }) }
+    let result = plan(Request { items })
+    assert result.ok == false
+    assert result.error == "item limit"
+    assert result.count == 0
+    assert result.mean_ns == 0
+}
+
+test "zero nanosecond samples" {
+    let encoded = process_json("{\"items\":[{\"ns\":0},{\"ns\":0},{\"ns\":0}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 3
+    assert result.min_ns == 0
+    assert result.max_ns == 0
+    assert result.mean_ns == 0
+    assert result.total_ns == 0
+    assert result.median_ns == 0
+    assert result.p95_ns == 0
+    assert result.spread_ns == 0
+    assert result.cv_bps == 0
+    assert result.outliers == 0
+}
+
+test "constant samples have zero jitter" {
+    let encoded = process_json("{\"items\":[{\"ns\":5},{\"ns\":5},{\"ns\":5}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.mean_ns == 5
+    assert result.cv_bps == 0
+    assert result.outliers == 0
+}
+
+test "outlier count and jitter math" {
+    let encoded = process_json("{\"items\":[{\"ns\":10},{\"ns\":10},{\"ns\":100}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.count == 3
+    assert result.mean_ns == 40
+    assert result.total_ns == 120
+    assert result.median_ns == 10
+    assert result.p50_ns == 10
+    assert result.p95_ns == 100
+    assert result.spread_ns == 90
+    assert result.cv_bps == 10606
+    assert result.outliers == 1
+}
+
+test "deterministic across input order" {
+    let a = process_json("{\"items\":[{\"ns\":10},{\"ns\":20},{\"ns\":30}]}")?
+    let b = process_json("{\"items\":[{\"ns\":30},{\"ns\":10},{\"ns\":20}]}")?
+    assert a == b
+    let c = process_json("{\"items\":[{\"ns\":20},{\"ns\":30},{\"ns\":10}]}")?
+    assert b == c
+}
+
+test "malformed json propagates" {
+    let failed = process_json("{") catch { std.json.Bad { .. } => "bad" }
+    assert failed == "bad"
 }
